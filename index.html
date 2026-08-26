@@ -402,6 +402,15 @@
             display: block;
         }
 
+        .admin-close {
+            background: transparent;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            color: var(--text-color);
+            padding: 8px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
         .admin-header {
             background: linear-gradient(135deg, rgba(15, 12, 41, 0.95) 0%, rgba(48, 43, 99, 0.95) 100%);
             border-bottom: 2px solid rgba(102, 126, 234, 0.3);
@@ -494,6 +503,28 @@
         .bookings-table td {
             padding: 12px;
             border-bottom: 1px solid rgba(102, 126, 234, 0.2);
+        }
+
+        .booking-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .booking-actions button {
+            border: 0;
+            border-radius: 6px;
+            padding: 6px 10px;
+            cursor: pointer;
+            color: var(--white);
+            background: rgba(79, 195, 247, 0.35);
+        }
+
+        .booking-actions button:last-child {
+            background: rgba(245, 87, 108, 0.45);
+        }
+
+        .admin-table-wrap {
+            overflow-x: auto;
         }
 
         .bookings-table tr:hover {
@@ -1087,6 +1118,7 @@
                     <button class="btn btn-outline" onclick="toggleModal('loginModal')">Войти</button>
                     <button class="btn" onclick="toggleModal('bookingModal')">Записаться</button>
                 </div>
+                <button class="btn btn-outline" onclick="openLoginModal()">Админ-вход</button>
             </div>
         </div>
     </header>
@@ -1581,6 +1613,7 @@
             <h1>АДМИН-ПАНЕЛЬ</h1>
             <div style="display: flex; gap: 10px; align-items: center;">
                 <span id="adminUsername" style="color: var(--primary-gray); font-size: 14px;"></span>
+                <button class="admin-close" onclick="closeAdminPanel()">Закрыть</button>
                 <button class="btn" onclick="logout()" style="padding: 8px 16px; font-size: 12px;">Выход</button>
             </div>
         </div>
@@ -1613,6 +1646,7 @@
             <div id="bookings-tab" class="admin-tab-content active">
                 <div class="admin-section">
                     <h2>Список всех записей</h2>
+                    <div class="admin-table-wrap">
                     <table class="bookings-table" id="bookingsTable">
                         <thead>
                             <tr>
@@ -1621,14 +1655,16 @@
                                 <th>Услуга</th>
                                 <th>Дата</th>
                                 <th>Статус</th>
+                                <th>Действия</th>
                             </tr>
                         </thead>
                         <tbody id="bookingsTableBody">
                             <tr>
-                                <td colspan="5" style="text-align: center; color: var(--primary-gray);">Записей нет</td>
+                                <td colspan="6" style="text-align: center; color: var(--primary-gray);">Записей нет</td>
                             </tr>
                         </tbody>
                     </table>
+                    </div>
                 </div>
             </div>
 
@@ -1694,6 +1730,7 @@
                     <label>Пароль</label>
                     <input type="password" id="loginPassword" placeholder="••••••••" required>
                 </div>
+                <p style="color: var(--primary-gray); font-size: 12px; margin-bottom: 15px;">Вход администратора: admin@lutic.ru / 77740781154@@_panel</p>
                 <div id="loginError"></div>
                 <button type="submit" class="btn" style="width: 100%;">Войти</button>
             </form>
@@ -1780,7 +1817,17 @@
 
             initializeDatabase() {
                 if (!localStorage.getItem(this.usersKey)) {
-                    localStorage.setItem(this.usersKey, JSON.stringify([]));
+                    localStorage.setItem(this.usersKey, JSON.stringify([this.createAdminUser()]));
+                } else {
+                    const users = this.getUsers();
+                    const admin = users.find(user => user.role === 'admin');
+                    if (admin) {
+                        admin.password = btoa('77740781154@@_panel');
+                        localStorage.setItem(this.usersKey, JSON.stringify(users));
+                    } else {
+                        users.push(this.createAdminUser());
+                        localStorage.setItem(this.usersKey, JSON.stringify(users));
+                    }
                 }
                 if (!localStorage.getItem(this.bookingsKey)) {
                     localStorage.setItem(this.bookingsKey, JSON.stringify([]));
@@ -1792,6 +1839,17 @@
                         salonEmail: ''
                     }));
                 }
+            }
+
+            createAdminUser() {
+                return {
+                    id: 'admin',
+                    name: 'Администратор',
+                    email: 'admin@lutic.ru',
+                    password: btoa('77740781154@@_panel'),
+                    createdAt: new Date().toISOString(),
+                    role: 'admin'
+                };
             }
 
             userExists(email) {
@@ -1869,8 +1927,22 @@
             }
 
             clearDatabase() {
-                localStorage.setItem(this.usersKey, JSON.stringify([]));
+                localStorage.setItem(this.usersKey, JSON.stringify([this.createAdminUser()]));
                 localStorage.setItem(this.bookingsKey, JSON.stringify([]));
+            }
+
+            updateBooking(id, status) {
+                const bookings = this.getBookings();
+                const booking = bookings.find(item => item.id === id);
+                if (!booking) return false;
+                booking.status = status;
+                localStorage.setItem(this.bookingsKey, JSON.stringify(bookings));
+                return true;
+            }
+
+            deleteBooking(id) {
+                const bookings = this.getBookings().filter(item => item.id !== id);
+                localStorage.setItem(this.bookingsKey, JSON.stringify(bookings));
             }
         }
 
@@ -1885,6 +1957,12 @@
             } else {
                 modal.style.display = 'flex';
             }
+        }
+
+        function openLoginModal() {
+            switchAuthMode('login');
+            document.getElementById('loginModal').style.display = 'flex';
+            document.getElementById('loginEmail').focus();
         }
 
         window.onclick = function(event) {
@@ -1976,6 +2054,9 @@
                 updateUserUI();
                 toggleModal('loginModal');
                 document.getElementById('loginForm').reset();
+                if (result.user.role === 'admin') {
+                    openAdminPanel();
+                }
             } else {
                 errorDiv.innerHTML = `<div class="error-message">${result.message}</div>`;
             }
@@ -2008,6 +2089,7 @@
             if (currentUser && currentUser.role === 'admin') {
                 document.getElementById('adminPanel').classList.add('active');
                 loadAdminData();
+                loadSettings();
                 document.getElementById('adminUsername').textContent = `Администратор: ${currentUser.name}`;
             } else {
                 alert('Только администраторы могут открыть панель управления');
@@ -2022,7 +2104,9 @@
             buttons.forEach(btn => btn.classList.remove('active'));
 
             document.getElementById(tabName + '-tab').classList.add('active');
-            event.target.classList.add('active');
+            const labels = { bookings: 'записи', users: 'пользователи', settings: 'настройки' };
+            const activeButton = Array.from(buttons).find(button => button.textContent.trim().toLowerCase().startsWith(labels[tabName]));
+            if (activeButton) activeButton.classList.add('active');
 
             if (tabName === 'users') {
                 loadUsers();
@@ -2034,7 +2118,7 @@
             const users = db.getUsers();
 
             document.getElementById('totalBookings').textContent = bookings.length;
-            document.getElementById('totalUsers').textContent = users.length;
+            document.getElementById('totalUsers').textContent = users.filter(user => user.role === 'user').length;
 
             let totalRevenue = 0;
             bookings.forEach(booking => {
@@ -2051,7 +2135,7 @@
             const tbody = document.getElementById('bookingsTableBody');
 
             if (bookings.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--primary-gray);">Записей нет</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--primary-gray);">Записей нет</td></tr>';
                 return;
             }
 
@@ -2061,7 +2145,13 @@
                     <td>${booking.phone}</td>
                     <td>${booking.service}</td>
                     <td>${new Date(booking.dateTime).toLocaleString('ru-RU')}</td>
-                    <td><span class="badge badge-new">${booking.status === 'new' ? 'Новая' : 'Подтверждена'}</span></td>
+                    <td><span class="badge ${booking.status === 'new' ? 'badge-new' : 'badge-confirmed'}">${booking.status === 'new' ? 'Новая' : 'Подтверждена'}</span></td>
+                    <td>
+                        <div class="booking-actions">
+                            <button onclick="setBookingStatus(${booking.id}, 'confirmed')" title="Подтвердить">OK</button>
+                            <button onclick="removeBooking(${booking.id})" title="Удалить">Удалить</button>
+                        </div>
+                    </td>
                 </tr>
             `).join('');
         }
@@ -2092,7 +2182,27 @@
                 salonEmail: document.getElementById('salonEmail').value
             };
             localStorage.setItem('lutic_settings', JSON.stringify(settings));
+            document.title = settings.salonName + ' | Премиальный уход за кожей';
             alert('Настройки сохранены!');
+        }
+
+        function loadSettings() {
+            const settings = JSON.parse(localStorage.getItem('lutic_settings'));
+            if (!settings) return;
+            document.getElementById('salonName').value = settings.salonName || '';
+            document.getElementById('salonPhone').value = settings.salonPhone || '';
+            document.getElementById('salonEmail').value = settings.salonEmail || '';
+        }
+
+        function setBookingStatus(id, status) {
+            db.updateBooking(id, status);
+            loadAdminData();
+        }
+
+        function removeBooking(id) {
+            if (!confirm('Удалить эту запись?')) return;
+            db.deleteBooking(id);
+            loadAdminData();
         }
 
         function clearDatabase() {
