@@ -1730,7 +1730,7 @@
                     <label>Пароль</label>
                     <input type="password" id="loginPassword" placeholder="••••••••" required>
                 </div>
-                <p style="color: var(--primary-gray); font-size: 12px; margin-bottom: 15px;">Вход администратора: admin@lutic.ru / 77740781154@@_panel</p>
+                <p style="color: var(--primary-gray); font-size: 12px; margin-bottom: 15px;">Вход администратора: +7 993 932 85 77 или admin@lutic.ru / 77740781154@@_panel</p>
                 <div id="loginError"></div>
                 <button type="submit" class="btn" style="width: 100%;">Войти</button>
             </form>
@@ -1822,6 +1822,7 @@
                     const users = this.getUsers();
                     const admin = users.find(user => user.role === 'admin');
                     if (admin) {
+                        admin.phone = '+7 993 932 85 77';
                         admin.password = btoa('77740781154@@_panel');
                         localStorage.setItem(this.usersKey, JSON.stringify(users));
                     } else {
@@ -1846,6 +1847,7 @@
                     id: 'admin',
                     name: 'Администратор',
                     email: 'admin@lutic.ru',
+                    phone: '+7 993 932 85 77',
                     password: btoa('77740781154@@_panel'),
                     createdAt: new Date().toISOString(),
                     role: 'admin'
@@ -1879,7 +1881,8 @@
 
             loginUser(email, password) {
                 const users = JSON.parse(localStorage.getItem(this.usersKey));
-                const user = users.find(u => u.email.toLowerCase() === email.toLowerCase());
+                const normalizedLogin = email.trim().toLowerCase();
+                const user = users.find(u => u.email.toLowerCase() === normalizedLogin || (u.phone && u.phone.toLowerCase() === normalizedLogin));
 
                 if (!user) {
                     return { success: false, message: 'Пользователь не найден' };
